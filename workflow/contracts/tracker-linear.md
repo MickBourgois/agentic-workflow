@@ -36,3 +36,8 @@ labels and recorded routing.
 A card reaches the configured `done` status only after the merge is confirmed on
 the configured base branch and required deployment checks pass. An open or green
 PR is not completion.
+
+Routing prepared by hardening can include a model preview. For a delivery that
+has not started, retain valid classification evidence and resolve the route on
+the selected engine. Persist that engine with the chosen routes in the marked
+comment at start. The delivery state owns the engine and route on resume.

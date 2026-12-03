@@ -12,6 +12,36 @@ You are the card orchestrator, not an implementer. Read project instructions,
 `node .agent-workflow/bin/agent-workflow.mjs config`.
 
 An explicit card ID is mandatory. Never query the backlog for another card.
+The Codex skill uses `codex`. When the Claude terminal runner reads this
+canonical skill directly, use `claude`; do not call its slash-command wrapper
+again. Before creating or resuming anything, resolve the entry repository and
+compare the requested engine with a saved delivery's engine. A state without an
+engine is a Codex delivery. On a mismatch, stop and tell the user which engine
+to use. Do not initialize again or change that route.
+
+For Claude phases below, use the installed CLI entry points from the entry
+repository and await each process as its exact phase contract specifies:
+
+```bash
+node .agent-workflow/bin/run-phase.mjs --repo <ENTRY-ROOT> --card <CARD> --phase <implement|rework|ship>
+node .agent-workflow/bin/run-review.mjs --repo <ENTRY-ROOT> --card <CARD> --slot <single|A|B> --context-file <CARD-REVIEW-CONTEXT>
+```
+
+For the review context, write one private local file under this card's ignored
+`.delivery` directory with only accepted requirements and relevant user/project
+decisions. Use the same clean input for both slots. Exclude implementation
+handoffs, transcripts, internal reviewer discussions and other receipts.
+Pass the two critical slots independently and in parallel. Treat launch,
+permission, model or evidence failures as blocked phases under the contract.
+For Claude recovery reviews in VALIDATING, a recoverable NEEDS_HUMAN, or
+SHIPPING, pass the same accepted requirements and the reported suspected blocker
+in the review context. Add `--recovery-file <PRIVATE-JSON>` with
+`{kind: "gate", failedGate: {receipt, receiptSha256}}` or
+`{kind: "premerge", pr, premergeProof: {receipt, receiptSha256}}`.
+Include the required `authorization: {reference, reason}` for a recoverable
+human stop. The runner rechecks the same evidence as the applicable state event.
+Dispatch only the reviewer slots called for by the recovery, and preserve the
+other original approvals. Then submit the receipts through the normal state event.
 
 ## 1. Preflight and reconcile
 
@@ -25,8 +55,10 @@ An explicit card ID is mandatory. Never query the backlog for another card.
    existing checkpoint with missing local state as a recovery case.
 4. For a new delivery, require zero open native blockers, no needs-info or
    other project execution hold, and the configured ready or backlog state.
-5. Reuse an existing valid route if its scope/risk still matches. Contradictory,
-   duplicate, or stale routing requires reconciliation before execution.
+5. For a started delivery use the saved engine and route. For a new delivery,
+   reuse valid classification evidence from hardening, then resolve the
+   implementation and reviewer routes for the chosen engine. Contradictory,
+   duplicate, or stale classification requires reconciliation before execution.
 
 ## 2. Prepare or resume isolation
 
@@ -42,7 +74,8 @@ One card owns one branch, worktree, and PR.
   Return `needs_human` with the specific gap if readiness or scope is unclear.
   `/harden-card` is available for deliberate refinement. For a card without
   routing, classify using the delivery contract and resolve the route with the
-  installed engine. Keep evidence brief for zero-score dimensions.
+  installed engine. Use `agent-workflow.mjs route <complexity> --engine <codex|claude>`
+  with the recorded score and dimensions. Keep evidence brief for zero-score dimensions.
 - Create/resume under configured `worktree.root` using the configured branch
   pattern. Resume durable state instead of duplicating it.
 - Stop immediately on preparation failure. Do not initialize local/tracker state,
@@ -54,10 +87,10 @@ One card owns one branch, worktree, and PR.
 - Copy only file names listed in `environment.copyFiles`, without printing
   contents. Surface configured safety warnings before mutable smokes.
 - After all preparation succeeds, persist and reread one marked
-  `delivery-routing:v1` comment when new routing is needed. Follow the tracker
+  `delivery-routing:v1` comment with the chosen engine for a new delivery. Follow the tracker
   contract; inline intake needs no hardened label or card description edit.
   Use `delivery-state.mjs init` with explicit
-  worktree, branch and full base SHA. Init refuses an existing state/checkpoint;
+  worktree, branch, full base SHA and `--engine <codex|claude>`. Init refuses an existing state/checkpoint;
   resume instead. Only after successful init may the workflow transition to
   IMPLEMENTING, update this card's tracker status and publish its checkpoint.
   `start_implementation` rechecks the prepared worktree before persisting state.
@@ -67,7 +100,8 @@ One card owns one branch, worktree, and PR.
 When no durable implementation commit exists:
 
 1. Transition `READY -> IMPLEMENTING`.
-2. Spawn the project `implementer` agent with no inherited turns.
+2. For Codex, spawn the project `implementer` agent with no inherited turns. For
+   Claude, call the `implement` phase runner above.
 3. Pass only card ID, repository/worktree, branch, base SHA, and the validated
    implementation model/reasoning. Require the repo-local `/implement` skill.
 4. Resolve its commit and persist objective validation. Do not forward its notes
@@ -98,10 +132,13 @@ slot-specific prior receipt and its reviewed head.
 Require `/code-review` and exact-head receipts with `scope: code_and_focused_checks`.
 Never pass implementation
 transcripts, rationale, conclusions, or another review.
-If the routed reviewer is unavailable in the host agent tool, follow the delivery
-contract's CLI review dispatch using `run-review.mjs`. Inspect its raw command
-events and coverage before accepting the receipt. An empty wait or failed CLI
-dispatch is not a review and never authorizes a route substitution.
+For Codex, use the CLI review dispatch if the native tool cannot launch the
+routed reviewer. For Claude, always use the read-only CLI review dispatch above;
+it receives the frozen diff rather than an editable shell. Inspect each private
+event log and its claimed coverage before accepting a receipt. A failed
+dispatch does not authorize a model substitution. A Claude review requires
+a successful Read of the runner's exact diff, the expected effective model,
+and a structured receipt; the CLI independently verifies the focused bundles.
 
 If every required receipt approves the current head, record `reviews_approved`
 with those receipts, moving `REVIEWING -> VALIDATING`. This is code approval
@@ -157,8 +194,9 @@ exactly once; reconcile unsupported findings with the reviewer or a human rather
 than silently dropping them. Record optional `suggestions` without forcing a
 cycle or creating tickets automatically. Conflicting reviews need a human.
 New deliveries allow at most one automated correction and two review rounds.
-Within the recorded rework limit, move the card to rework, spawn a
-fresh `reworker` with confirmed findings only and require a new commit. Review
+Within the recorded rework limit, move the card to rework and require a new
+commit. Spawn a fresh Codex `reworker` with confirmed findings only or call the
+Claude `rework` runner, which reads those findings from durable state. Review
 the new head independently in each required slot. After a bounded correction,
 use the local state `previousReview` to pass each slot only its own previous
 receipt and old/new SHAs: inspect the correction, its callers and tests, and
@@ -183,8 +221,8 @@ requires fresh focused proof, all review slots and a newly executed full gate.
 
 ## 5. Dispatch shipping
 
-After `APPROVED`, spawn `shipper` with no inherited turns on the fixed Sol 6.1 /
-medium route. Pass only card, worktree, frozen base SHA, approved head,
+After `APPROVED`, use the chosen engine's fixed shipper route. Spawn Codex
+`shipper` with no inherited turns or call the Claude `ship` phase runner. Pass only card, worktree, frozen base SHA, approved head,
 validation, and exact-head receipts. Require `/ship-production-change`. Accept `DONE` only after merge on the
 configured base, tracker completion, and required deployment proof.
 

@@ -179,6 +179,33 @@ the frozen base as an ancestor. The reviewer assesses code and focused evidence;
 its approval does not assert that the final gate passed. Initial and rework
 reviews use the same rule, with stricter project/card instructions preserved.
 
+### Claude Code execution and review
+
+The engine is selected per delivery and saved with the resolved route. Missing
+engine on an existing state means Codex. A hardening comment prepared before a
+delivery records classification and a model preview. A new launch can resolve
+the same classification on either engine. An interrupted delivery retains its
+saved engine, review slots and escalation limits.
+
+Claude uses direct fresh CLI processes for each phase. Implementation and
+rework use the saved implementation route. Shipping uses the engine's fixed
+shipper route. The Claude fixed routes use Sonnet for orchestration/shipping
+and Haiku for backlog selection. The adaptive route uses Haiku for simple
+implementation, Sonnet for other implementations and routine reviews, and
+Sonnet plus Opus for critical reviews. The installed routing CLI reports exact
+IDs and effort. A result from an unexpected model is a failed dispatch.
+
+Claude reviews retain the exact same receipt schema. The CLI verifies live
+Git and focused evidence, supplies the frozen full diff and accepted card
+requirements, and permits only Read, Glob and Grep, without MCP. The actual Read events must cover every line of the frozen diff,
+alongside the exact
+model and exact-pair/slot receipt. The orchestrator still judges coverage.
+Follow the command form and context-file requirements in the start-card skill.
+Verified gate and premerge recovery use the same runner, evidence checks and
+exact-head receipts. During a bounded rework, Claude also receives its own
+slot's prior findings when available.
+Keep raw CLI output, the frozen diff and context files private under `.delivery`.
+
 ### CLI review dispatch
 
 When the host cannot dispatch a routed reviewer through its native agent tool,
@@ -558,8 +585,9 @@ logs and history stay in files and are read only to investigate a specific issue
    head; `DONE` requires a confirmed merge.
 4. Resume only the next phase in a fresh context.
 
-Backlog traversal is an outer runner. It starts a new top-level Codex process per
-card and never uses `codex exec resume`.
+Backlog traversal is an outer runner. It uses one selected engine for the
+selector and every card, starting a fresh top-level CLI process per card. A
+delivery resumes from durable evidence instead of a prior assistant session.
 
 ### Compatibility with deliveries started before 0.8.0
 

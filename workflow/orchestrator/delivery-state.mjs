@@ -7,7 +7,7 @@ import { basename, dirname, resolve, relative, isAbsolute, sep } from 'node:path
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
-import { ROUTES, WORKFLOW_DEFAULTS } from '../config/defaults.mjs'
+import { engineRoutes, WORKFLOW_DEFAULTS } from '../config/defaults.mjs'
 import { assertCard, detectBaseBranch, loadConfig } from './config.mjs'
 import { evidenceSnapshot, verifyEvidence, verifyFailedGateEvidence, verifyPremergeEvidence } from './delivery-evidence.mjs'
 
@@ -29,19 +29,20 @@ export function isHighEffortComplex({ score = 0, highEffort = false, dimensions 
 }
 
 export function routeFor(complexity, evidence = {}) {
-  assert(Object.hasOwn(ROUTES, complexity), `Unknown complexity: ${complexity}`)
-  const route = copy(ROUTES[complexity])
+  const { adaptive } = engineRoutes(evidence.engine)
+  assert(Object.hasOwn(adaptive, complexity), `Unknown complexity: ${complexity}`)
+  const route = copy(adaptive[complexity])
   if (complexity === 'complex' && isHighEffortComplex(evidence)) {
     route.implementation.reasoning = 'high'
   }
   return route
 }
 
-export function escalateImplementationRoute(route) {
-  const current = route.implementation
-  if (current.model === 'gpt-6.1-sol' && current.reasoning === 'high') return null
+export function escalateImplementationRoute(route, engine) {
+  const { escalation } = engineRoutes(engine)
+  if (isDeepStrictEqual(route.implementation, escalation)) return null
   const escalated = copy(route)
-  escalated.implementation = { model: 'gpt-6.1-sol', reasoning: 'high' }
+  escalated.implementation = copy(escalation)
   return escalated
 }
 
@@ -49,6 +50,7 @@ export function createDeliveryState({
   card,
   cardPattern = WORKFLOW_DEFAULTS.tracker.cardPattern,
   complexity,
+  engine = 'codex',
   score = 0,
   highEffort = false,
   dimensions = {},
@@ -67,10 +69,12 @@ export function createDeliveryState({
     card,
     state: 'READY',
     complexity,
+    engine,
     score,
     dimensions,
     highEffort: isHighEffortComplex({ score, highEffort, dimensions }),
-    route: routeFor(complexity, { score, highEffort, dimensions }),
+    route: routeFor(complexity, { score, highEffort, dimensions, engine }),
+    shipperRoute: copy(engineRoutes(engine).fixed.shipper),
     policy: {
       maxReworkCycles: Math.min(maxReworkCycles, WORKFLOW_DEFAULTS.delivery.maxReworkCycles),
       maxEscalations, completionCheck, validationMode,
@@ -129,6 +133,18 @@ function validateReviewReceipts(state, receipts, legacy = false) {
   assert(receipts.length === state.route.reviewers.length,
     `expected ${state.route.reviewers.length} review receipt(s), got ${receipts.length}`)
   for (const receipt of receipts) validateReviewReceipt(state, receipt, legacy)
+  if (state.engine === 'claude') {
+    const slots = requiredReviewSlots(state)
+    assert(state.route.reviewers.length === (state.complexity === 'critical' ? 2 : 1)
+      && new Set(state.route.reviewers.map(({ model }) => model)).size === slots.length,
+    'Claude review slots require distinct routed models')
+    for (const receipt of receipts) {
+      const expected = state.route.reviewers[slots.indexOf(receipt.reviewer_slot)]
+      assert(expected && receipt.card === state.card && receipt.reviewed_base === state.baseSha
+        && receipt.runtime?.engine === 'claude' && receipt.runtime.model === expected.model
+        && receipt.runtime.reasoning === expected.reasoning, 'Claude review requires exact engine, model, base and slot')
+    }
+  }
   const actual = receipts.map((receipt) => receipt.reviewer_slot).sort()
   const expected = requiredReviewSlots(state).sort()
   assert(JSON.stringify(actual) === JSON.stringify(expected),
@@ -141,8 +157,18 @@ function validateFocused(validation, head) {
   validateChecks(validation.checks)
 }
 
-export function assertReviewReady(state) {
+export function assertReviewReady(state, { recovery, config = WORKFLOW_DEFAULTS } = {}) {
   assert([1, DELIVERY_STATE_VERSION].includes(state.version), 'unsupported delivery state version; needs human reconciliation')
+  if (recovery) {
+    // Preflight reuses the event's verified proof and original receipts without changing state.
+    const input = { ...recovery, receipts: state.reviewReceipts }
+    if (recovery.kind === 'gate') return checkGateFindings(state, input).validation
+    if (recovery.kind === 'premerge') {
+      const verified = checkShippingFindings(state, input, config)
+      return { pr: verified.pr, premergeProof: verified.premergeProof }
+    }
+    throw new Error('Review recovery kind must be gate or premerge')
+  }
   requireState(state, 'REVIEWING', 'review-ready')
   validateFocused(state.validation, state.currentHead)
   checkDeliveryWorktree(state)
@@ -376,7 +402,7 @@ export function transitionDeliveryState(current, event, payload = {}, config = W
         state.state = 'NEEDS_HUMAN'
         state.reason = `repeated_failure:${payload.fingerprint}`
       } else if (count === 2) {
-        const escalated = escalateImplementationRoute(state.route)
+        const escalated = escalateImplementationRoute(state.route, state.engine)
         if (!escalated) {
           state.state = 'NEEDS_HUMAN'
           state.reason = `no_further_escalation:${payload.fingerprint}`
@@ -435,7 +461,7 @@ export async function writeDeliveryState(repoRoot, state, { exclusive = false } 
 
 export function deliverySummary(state) {
   const summary = {}
-  for (const key of ['card', 'state', 'reason', 'branch', 'worktree', 'baseSha', 'currentHead', 'reworkCycles', 'lastAction', 'pr', 'mergeCommit', 'updatedAt', 'evidenceArchive']) {
+  for (const key of ['card', 'state', 'engine', 'reason', 'branch', 'worktree', 'baseSha', 'currentHead', 'reworkCycles', 'lastAction', 'pr', 'mergeCommit', 'updatedAt', 'evidenceArchive']) {
     if (state[key] !== undefined) summary[key] = state[key]
   }
   const fields = {
@@ -472,7 +498,8 @@ export function deliverySummary(state) {
 
 export function deliveryCheckpoint(state) {
   const checkpoint = { version: state.version, ...deliverySummary(state), reviewReceipts: ['APPROVED', 'SHIPPING', 'DONE'].includes(state.state) ? state.reviewReceipts : [],
-    validation: state.validation, focusedValidation: state.focusedValidation, escalationCount: state.escalationCount }
+    validation: state.validation, focusedValidation: state.focusedValidation, escalationCount: state.escalationCount, route: state.route,
+    shipperRoute: state.shipperRoute }
   return '<!-- delivery-checkpoint:v1 -->\n\n```json\n' + JSON.stringify(checkpoint, null, 2) + '\n```\n'
 }
 
@@ -748,6 +775,7 @@ async function main() {
       card: flags.card,
       cardPattern: config.tracker.cardPattern,
       complexity: flags.complexity,
+      engine: flags.engine,
       score: Number(flags.score ?? 0),
       highEffort: flags['high-effort'] === 'true',
       dimensions: flags.dimensions ? JSON.parse(flags.dimensions) : {},

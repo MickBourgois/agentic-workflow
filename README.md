@@ -30,7 +30,7 @@ The workflow packages:
 - a one-card runner and an optional outer backlog loop;
 - an idempotent installer/updater with a managed-file manifest.
 
-Version 0.1 uses Linear as its tracker adapter and the Codex CLI for automated
+Linear is the tracker adapter. Codex and Claude Code support automated
 fresh-context orchestration. The cards and codebase may belong to any product or
 technology stack.
 
@@ -86,7 +86,7 @@ workflow/
   commands/claude/    thin Claude Code adapters
   config/             generic defaults and schema
   contracts/          delivery, tracker, project integration
-  orchestrator/       state machine and Codex runners
+  orchestrator/       shared state machine and CLI runners
   schemas/            structured runner output
 scripts/
   agent-workflow.mjs  installer/updater
@@ -99,9 +99,9 @@ tests/
 
 - Git
 - Node.js 20+
-- Codex CLI for automated card/backlog runs
+- Codex CLI or Claude Code CLI for automated card/backlog runs
 - Linear issue CRUD exposed to the agent session
-- the routed model names available on the Codex host
+- the routed model names available on the selected host
 
 There are no runtime npm dependencies.
 
@@ -189,26 +189,45 @@ See [Configuration](docs/CONFIGURATION.md) for the complete shape and precedence
    /start-card PROJ-123
    ```
 
-2. To start from a terminal in a dedicated Codex process:
+2. To choose the engine explicitly from a terminal:
 
    ```bash
-   node .agent-workflow/bin/run-card.mjs PROJ-123
+   node .agent-workflow/bin/run-card.mjs PROJ-123 --engine claude
    ```
 
-3. Preview the command without launching Codex:
+3. Preview the command without launching an assistant:
 
    ```bash
-   node .agent-workflow/bin/run-card.mjs PROJ-123 --dry-run
+   node .agent-workflow/bin/run-card.mjs PROJ-123 --engine claude --dry-run
    ```
 
 4. Optional outer backlog traversal:
 
    ```bash
-   node .agent-workflow/bin/backlog-loop.mjs --max-cards 3
+   node .agent-workflow/bin/backlog-loop.mjs --engine claude --max-cards 3
    ```
 
-The backlog loop starts a separate top-level process per card. It stops on
-`needs_human`, `failed`, an empty eligible backlog, or the safety limit.
+Use `--engine codex` to select Codex explicitly. New terminal deliveries default
+to Codex when the flag is omitted. An existing card resumes with its saved
+engine. The assistant-native command uses the assistant in which you launch it.
+The backlog loop uses its selected engine for the selector and starts a separate
+top-level process per card. It stops on `needs_human`, `failed`, an empty eligible
+backlog, or the safety limit.
+
+### Claude Code setup
+
+Use Claude Code 2.1.335 or later with access to the pinned Haiku, Sonnet and Opus
+models. Configure Linear so its MCP tools are available to Claude Code in the
+project and its worktrees. Headless orchestration and write-capable phases use
+Claude Code's `dontAsk` mode and your existing tool permissions. Approve only the
+project's required Git, validation, tracker and shipping operations through
+normal Claude Code settings. Denied actions are surfaced as blockers. The
+backlog selector uses plan mode with built-in tools disabled and needs
+read access to Linear. Reviews have no shell or MCP tools.
+
+Inspect the profile with
+`node .agent-workflow/bin/agent-workflow.mjs routes --engine claude`.
+Raw CLI evidence and review context stay local under `.delivery`.
 
 Manual phase commands remain available when deliberately bypassing orchestration:
 
@@ -397,15 +416,14 @@ and [changelog](CHANGELOG.md), especially before resuming incomplete checkpoints
 
 ## Versioning
 
-The current source version is `0.9.3`. Releases use SemVer tags such as `v0.7.0` and
+The current source version is `0.10.0`. Releases use SemVer tags such as `v0.7.0` and
 `v1.0.0`.
 
 ## Current limitations
 
-- Linear is the only tracker adapter in v0.1.
-- Automated phase dispatch depends on Codex custom agents and the Codex CLI.
-  Claude Code receives equivalent manual commands, but the outer automated runner
-  is not a Claude runner.
+- Linear is the only tracker adapter.
+- Claude uses pinned Anthropic model IDs. Accounts or gateways that cannot
+  provide those exact models cannot use that Claude route.
 - Smoke tests verify installation and orchestration logic without mutating a live
   tracker, opening a PR, or deploying.
 

@@ -51,10 +51,11 @@ of `simple`, `standard`, `complex`, or `critical`. Record every dimension and it
 evidence. For complex work, mark `high_effort` when score is at least 15 or
 ambiguity, test difficulty, or regression risk scores 2+.
 
-Use the installed routing engine for the final route; do not improvise a model:
+Use the installed routing engine for a preview; the actual route is frozen when
+the delivery starts. Choose `claude` from the Claude wrapper, otherwise `codex`:
 
 ```bash
-node .agent-workflow/bin/agent-workflow.mjs route <complexity> --score <score> --dimensions '<json>'
+node .agent-workflow/bin/agent-workflow.mjs route <complexity> --engine <codex|claude> --score <score> --dimensions '<json>'
 ```
 
 ## Minimal patch

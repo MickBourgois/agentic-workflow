@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { createDeliveryState, transitionDeliveryState, writeDeliveryState } from '../../workflow/orchestrator/delivery-state.mjs'
 import { runReview } from '../../workflow/orchestrator/run-review.mjs'
 
-export async function reviewFixture({ install = false, complexity = 'critical', rework = false } = {}) {
+export async function reviewFixture({ install = false, complexity = 'critical', engine = 'codex', rework = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'workflow-review-')), repo = join(root, 'repo'), worktree = join(root, 'worktree')
   await mkdir(repo)
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -33,7 +33,7 @@ export async function reviewFixture({ install = false, complexity = 'critical', 
     '--repo', worktree, '--card', card, '--base', base, '--head', head, '--kind', 'focused', '--', process.execPath, '--input-type=module', '-e', "import {value} from './app.mjs'; if (value !== 2) process.exit(1)"], { encoding: 'utf8' })
   assert.equal(proof.status, 0, proof.stderr)
   const captured = JSON.parse(proof.stdout)
-  let state = createDeliveryState({ card, complexity, baseSha: base, branch, worktree })
+  let state = createDeliveryState({ card, complexity, engine, baseSha: base, branch, worktree })
   state.policy.evidenceRequired = true
   state = transitionDeliveryState(state, 'start_implementation')
   state = transitionDeliveryState(state, 'implementation_complete', { commit: head, validation: {
