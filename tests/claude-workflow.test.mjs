@@ -155,14 +155,14 @@ process.stdin.on('end', () => {
   })
   assert.equal(recovered.state, 'REWORKING')
   assert.deepEqual(recovered.reviewReceipts[0], slotA)
-  const work = await reviewFixture({ engine: 'claude', complexity: 'standard', rework: true })
+  const work = await reviewFixture({ engine: 'claude', complexity: 'critical', rework: true })
   const prior = spawnSync('git', ['rev-parse', 'HEAD^'], { cwd: work.worktree, encoding: 'utf8' }).stdout.trim()
   const previous = { ...work.candidate, reviewed_head: prior, status: 'findings', findings }
   work.state.previousReview = { base: work.base, head: prior, receipts: [
     { ...previous, reviewer_slot: 'A', findings: [{ ...findings[0], id: 'OTHER-SLOT' }] }, previous,
   ] }
   await writeDeliveryState(work.repo, work.state)
-  await fake({ model: 'claude-sonnet-5', inspect: true, receipt: work.candidate })
+  await fake({ model: 'claude-opus-5', inspect: true, receipt: work.candidate })
   const rereview = await work.run({ claudeBin: f.cli, contextFile })
   const prompt = await readFile(join(rereview.runDir, 'stderr.log'), 'utf8')
   assert.match(prompt, /RED-GATE/)
