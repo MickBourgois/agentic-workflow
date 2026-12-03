@@ -1,14 +1,14 @@
 import { spawn } from 'node:child_process'
 
 // Keep the ChildProcess handle: a PID discovered later cannot establish ownership.
-export function runOwnedProcess({ command, args = [], cwd, stdio, input, signal,
+export function runOwnedProcess({ command, args = [], cwd, env, stdio, input, signal,
   timeoutMs = 1_800_000, onStatus = () => {} }) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error('timeoutMs must be a positive timer duration')
   }
   if (signal?.aborted) throw new Error('process cancelled before launch')
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio })
+    const child = spawn(command, args, { cwd, env, stdio })
     let stopped = false, timedOut = false, aborted = false, escalation, reportingError
     const report = (status) => {
       try { onStatus({ pid: child.pid ?? null, ...status }) }

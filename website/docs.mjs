@@ -28,7 +28,7 @@ function pages(context) {
 <div class="doc-flow">${['Démarrer', 'Implémenter', 'Relire', 'Valider', 'Livrer'].map((label, i) => `<span><small>0${i + 1}</small>${label}</span>`).join('')}</div>
 <p>La revue indépendante et les preuves de validation sont requises. Le hardening sert à clarifier une carte. Une correction s’ajoute uniquement quand un défaut bloque. <a href="${u('/docs/workflow/#obligatoire')}">Voir ce qui est obligatoire, conditionnel ou facultatif</a>.</p>`),
         section('par-ou-commencer', 'Le bon point de départ', `<div class="doc-card-grid"><a href="${u('/docs/installation/')}">${icon('terminal')}<h3>Installer le workflow</h3><p>Préparer votre repository et votre équipe Linear.</p><span>Commencer ${icon('arrow')}</span></a><a href="${u('/docs/workflow/')}">${icon('branch')}<h3>Livrer une première carte</h3><p>Suivre le parcours du ticket au merge confirmé.</p><span>Découvrir le parcours ${icon('arrow')}</span></a><a href="${u('/docs/routage/')}">${icon('grid')}<h3>Comprendre le routage</h3><p>Explorer les quatre niveaux et leurs reviews.</p><span>Voir les règles ${icon('arrow')}</span></a><a href="${u('/docs/skills/')}">${icon('code')}<h3>Consulter les skills</h3><p>Lire les entrées, sorties et limites de chaque phase.</p><span>Ouvrir la référence ${icon('arrow')}</span></a></div>`),
-        section('prerequis', 'Ce dont vous avez besoin', `<ul><li>Un repository Git et <strong>Node.js 20 ou plus</strong>.</li><li>Le CLI Codex pour l’orchestration automatique.</li><li>Un accès Linear exposant les opérations sur les issues, commentaires, labels et relations.</li><li>Les modèles du routage disponibles sur votre hôte Codex.</li></ul>${callout('Claude Code', 'Les commandes Claude donnent accès aux mêmes contrats de phase. Le runner automatique de cette version utilise Codex ; il ne lance pas Claude.')}`),
+        section('prerequis', 'Ce dont vous avez besoin', `<ul><li>Un repository Git et <strong>Node.js 20 ou plus</strong>.</li><li>Le CLI Codex ou Claude Code pour l’orchestration automatique.</li><li>Un accès Linear exposant les opérations sur les issues, commentaires, labels et relations.</li><li>Les modèles du routage disponibles dans l’assistant choisi.</li></ul>${callout('Claude Code', 'Utilisez Claude Code 2.1.335 ou plus. Les phases et la boucle backlog utilisent les permissions du projet et son accès à Linear.')}`),
       ], source: ['README.md', 'workflow/contracts/delivery.md'],
     },
     installation: {
@@ -66,8 +66,8 @@ ${codeBlock('/start-card PROJ-123', 'Dans votre assistant')}
         section('lancer', 'Lancer ou reprendre une carte', `
 <p>Choisissez la commande de l’assistant ou le runner CLI depuis le dépôt du projet. Dans les deux cas, l’orchestration porte sur un seul identifiant de carte.</p>
 ${codeBlock('/start-card PROJ-123', 'Dans votre assistant')}
-${codeBlock('node .agent-workflow/bin/run-card.mjs PROJ-123', 'Dans le terminal')}
-<p>Le runner lance un processus Codex neuf. À la reprise, <code>/start-card</code> recoupe les branches, commits, PR et preuves déjà enregistrés avant de reprendre la phase utile.</p>
+${codeBlock('node .agent-workflow/bin/run-card.mjs PROJ-123 --engine claude', 'Dans le terminal')}
+<p>Le runner ouvre un processus neuf. Utilisez <code>--engine codex</code> pour choisir Codex. À la reprise, la carte conserve son moteur, ses commits et ses preuves.</p>
 ${codeBlock('node .agent-workflow/bin/run-card.mjs PROJ-123 --dry-run', 'Facultatif · prévisualiser la commande')}`),
         section('reviews', 'Implémenter, relire, corriger', `
 <ol>
@@ -98,7 +98,8 @@ ${callout('Exemple', 'Un libellé de formulaire peut réutiliser un test ciblé 
 <p>Ces états terminent l’orchestration de cette carte. La boucle de backlog est le point d’entrée distinct qui peut choisir la suivante.</p>`),
         section('backlog', 'Enchaîner des cartes prêtes avec le backlog', `
 <p><strong>Facultatif.</strong> La sélection automatique exige une équipe Linear configurée, les labels de disponibilité et un commentaire de routage pour la carte. Elle ouvre un processus neuf pour chaque carte éligible et s’arrête à la première intervention nécessaire, ou à la limite demandée.</p>
-${codeBlock('node .agent-workflow/bin/backlog-loop.mjs --max-cards 3')}
+${codeBlock('node .agent-workflow/bin/backlog-loop.mjs --engine claude --max-cards 3')}
+<p>Le moteur choisi sert à sélectionner et livrer les cartes de toute la boucle. Omettez ce choix pour utiliser Codex.</p>
 <p>Les sorties et preuves locales sont stockées dans <code>.delivery/</code>, ignoré par Git.</p>`),
       ], source: ['workflow/skills/start-card/SKILL.md', 'workflow/contracts/delivery.md'],
     },
@@ -107,7 +108,7 @@ ${codeBlock('node .agent-workflow/bin/backlog-loop.mjs --max-cards 3')}
       sections: [
         section('niveaux', 'Quatre niveaux, des routes explicites', `<div class="table-scroll"><table><thead><tr><th>Niveau</th><th>Implémentation</th><th>Review indépendante</th></tr></thead><tbody>${Object.entries(context.routes).map(([name, route]) => `<tr><td><span class="level-chip">${name}</span></td><td>${routeLabel(route.implementation)}${name === 'complex' ? '<small class="table-note">high selon l’effort requis</small>' : ''}</td><td>${route.reviewers.map(routeLabel).join('<br>')}</td></tr>`).join('')}</tbody></table></div><p>Les modèles exacts et les routes fixes sont également accessibles dans le runtime installé :</p>${codeBlock('node .agent-workflow/bin/agent-workflow.mjs routes')}`),
         section('choix-modeles', 'Comment sont choisis les modèles ?', `
-<p>Luna 6 implémente les changements simples et standard. Sol 6.1 intervient pour la revue standard, les changements complexes et les contrats sensibles. En <code>critical</code>, Sol 6.1 et Sol 6 assurent deux revues indépendantes du même commit.</p>
+<p>Dans Codex, Luna 6 implémente les changements simples et standard. Sol 6.1 intervient pour la revue standard, les changements complexes et les contrats sensibles. En <code>critical</code>, Sol 6.1 et Sol 6 assurent deux revues indépendantes du même commit.</p>
 <p>Le niveau de raisonnement s’ajuste au rôle et au risque. Les modèles et les niveaux exacts figurent dans le tableau, généré depuis la configuration canonique.</p>`),
         section('critique', 'Quand une carte devient critical', `
 <p>Au démarrage, l’orchestrateur recherche d’abord un risque sensible ou irréversible dans le ticket et le code. Autorisations, paiements, migrations destructrices, confidentialité, intégrité des données et infrastructure de production peuvent justifier <code>critical</code>.</p>

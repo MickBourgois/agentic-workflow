@@ -39,6 +39,8 @@ test('install is complete, idempotent, and preserves user-owned files', async ()
     '.agent-workflow/bin/delivery-evidence.mjs',
     '.agent-workflow/bin/owned-process.mjs',
     '.agent-workflow/bin/run-review.mjs',
+    '.agent-workflow/bin/run-phase.mjs',
+    '.agent-workflow/bin/claude.mjs',
     '.agent-workflow/schemas/review-result.schema.json',
     '.agent-workflow/contracts/delivery.md',
     '.agent-workflow/manifest.json',

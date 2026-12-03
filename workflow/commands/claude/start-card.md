@@ -3,6 +3,13 @@ description: Start or resume one explicit card through readiness, implementation
 argument-hint: <CARD-ID>
 ---
 
-Read `.agents/skills/start-card/SKILL.md` completely and execute it for:
+Require exactly one explicit card ID. From the entry repository run:
 
-$ARGUMENTS
+```bash
+node .agent-workflow/bin/run-card.mjs <CARD-ID> --engine claude
+```
+
+Use the card ID from $ARGUMENTS after validating it as a single issue
+identifier. Wait for the process and report its result. The runner opens a fresh
+Claude orchestration context and reads the canonical start-card skill directly.
+Keep the existing project tool permissions and approval gates.

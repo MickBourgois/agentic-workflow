@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- Select Codex or Claude Code when opening a delivery. Claude supports the
+  native `/start-card` command, terminal runner and backlog loop. Existing Codex
+  deliveries and unflagged new terminal launches retain Codex behavior.
+- Add separate Claude contexts for implementation, review, rework and shipping.
+  Claude reviews verify a read of the frozen diff, the effective model and
+  the exact-head receipt. Critical reviews use distinct Sonnet and Opus routes.
+- Use Haiku for backlog selection and simple implementation and Sonnet for
+  orchestration, standard and complex work, and shipping.
+
 ## 0.9.3
 
 - Clarify implement/rework resume instructions: verify valid exact-pair focused
