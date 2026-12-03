@@ -197,10 +197,13 @@ IDs and effort. A result from an unexpected model is a failed dispatch.
 
 Claude reviews retain the exact same receipt schema. The CLI verifies live
 Git and focused evidence, supplies the frozen full diff and accepted card
-requirements, and permits only Read, Glob and Grep, without MCP. A successful
-Read of that diff in the actual event stream is required, alongside the exact
+requirements, and permits only Read, Glob and Grep, without MCP. The actual Read events must cover every line of the frozen diff,
+alongside the exact
 model and exact-pair/slot receipt. The orchestrator still judges coverage.
 Follow the command form and context-file requirements in the start-card skill.
+Verified gate and premerge recovery use the same runner, evidence checks and
+exact-head receipts. During a bounded rework, Claude also receives its own
+slot's prior findings when available.
 Keep raw CLI output, the frozen diff and context files private under `.delivery`.
 
 ### CLI review dispatch

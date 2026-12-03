@@ -18,6 +18,7 @@ export async function executeClaude({ command, args }, { cwd, route, prompt, std
   timeoutMs = 2_147_483_647, signal, onStatus }, execute = runOwnedProcess) {
   const out = openSync(stdout, 'wx', 0o600)
   const { CLAUDECODE, ...env } = process.env
+  env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1'
   try {
     const err = openSync(stderr, 'wx', 0o600)
     try {

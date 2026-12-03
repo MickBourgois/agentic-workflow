@@ -38,7 +38,7 @@ export async function buildSelectorCommand({ repoRoot, outputFile, seen = [], qu
     'Never select a parent or umbrella issue when an executable hardened child exists.',
     `Exclude cards already handled by this loop: ${seen.length ? seen.join(', ') : 'none'}.`,
     query ? `Additional user filter: ${query}` : '',
-    'Return selected with one card, empty when none is eligible, or needs_human for contradictory state.',
+    'Return selected with one card, empty only after confirming none is eligible, or needs_human for unavailable tracker access or contradictory state.',
     'Return only the JSON object required by the output schema.',
   ].filter(Boolean).join('\n')
   if (engine === 'claude') {

@@ -157,8 +157,18 @@ function validateFocused(validation, head) {
   validateChecks(validation.checks)
 }
 
-export function assertReviewReady(state) {
+export function assertReviewReady(state, { recovery, config = WORKFLOW_DEFAULTS } = {}) {
   assert([1, DELIVERY_STATE_VERSION].includes(state.version), 'unsupported delivery state version; needs human reconciliation')
+  if (recovery) {
+    // Preflight reuses the event's verified proof and original receipts without changing state.
+    const input = { ...recovery, receipts: state.reviewReceipts }
+    if (recovery.kind === 'gate') return checkGateFindings(state, input).validation
+    if (recovery.kind === 'premerge') {
+      const verified = checkShippingFindings(state, input, config)
+      return { pr: verified.pr, premergeProof: verified.premergeProof }
+    }
+    throw new Error('Review recovery kind must be gate or premerge')
+  }
   requireState(state, 'REVIEWING', 'review-ready')
   validateFocused(state.validation, state.currentHead)
   checkDeliveryWorktree(state)

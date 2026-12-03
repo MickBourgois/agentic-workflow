@@ -33,7 +33,15 @@ decisions. Use the same clean input for both slots. Exclude implementation
 handoffs, transcripts, internal reviewer discussions and other receipts.
 Pass the two critical slots independently and in parallel. Treat launch,
 permission, model or evidence failures as blocked phases under the contract.
-The Claude CLI does not substitute for the state machine's approval gates.
+For Claude recovery reviews in VALIDATING, a recoverable NEEDS_HUMAN, or
+SHIPPING, pass the same accepted requirements and the reported suspected blocker
+in the review context. Add `--recovery-file <PRIVATE-JSON>` with
+`{kind: "gate", failedGate: {receipt, receiptSha256}}` or
+`{kind: "premerge", pr, premergeProof: {receipt, receiptSha256}}`.
+Include the required `authorization: {reference, reason}` for a recoverable
+human stop. The runner rechecks the same evidence as the applicable state event.
+Dispatch only the reviewer slots called for by the recovery, and preserve the
+other original approvals. Then submit the receipts through the normal state event.
 
 ## 1. Preflight and reconcile
 
